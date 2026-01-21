@@ -1,6 +1,6 @@
 {
   "name": "juno-erp-client",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A high-level TypeScript API wrapper for the JUNO Campus ERP platform, supporting automated login and session persistence.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
