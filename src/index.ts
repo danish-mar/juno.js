@@ -634,6 +634,28 @@ export class JunoClient {
         this.logDebug('getTransferDetailsOfStudent', response.data);
         return response.data;
     }
+
+    /**
+     * Constructs a URL for fetching profile pictures of the logged in student
+     * @returns the URL for fetching profile picture
+     * **/
+    public getProfilePictureUrl(): string {
+        return `${this.api.defaults.baseURL}/getStudentProfileImage.json`;
+    }
+
+    /**
+     * Fetches the profile picture of the logged in student
+     * @returns the profile picture of the logged in student
+     * **/
+    public async getProfilePicture(): Promise<string> {
+        const response = await this.api.get<string>('/restApi/getStudentProfileImageById.png', {
+            headers: {
+                'Referer': `${this.api.defaults.baseURL}/stu_myDashBoard.htm`,
+            }
+        });
+        this.logDebug('getProfilePicture', response.data);
+        return response.data;
+    }
 }
 
 // Export types for convenience
