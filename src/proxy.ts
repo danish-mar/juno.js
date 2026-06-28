@@ -1,6 +1,7 @@
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { SocksProxyAgent } from 'socks-proxy-agent';
 import * as http from 'http';
+import type { AxiosProxyConfig } from 'axios';
 import { ProxyOptions } from './types';
 
 /**
@@ -17,6 +18,22 @@ export function buildProxyAgent(proxy: ProxyOptions): http.Agent {
     return protocol === 'socks4' || protocol === 'socks5'
         ? new SocksProxyAgent(url)
         : new HttpsProxyAgent(url);
+}
+
+/**
+ * Converts ProxyOptions to axios's built-in proxy config format (HTTP/HTTPS only).
+ * Returns null for SOCKS proxies — those require a custom agent which is
+ * incompatible with axios-cookiejar-support.
+ */
+export function toAxiosProxy(proxy: ProxyOptions): AxiosProxyConfig | null {
+    const protocol = proxy.protocol ?? 'http';
+    if (protocol === 'socks4' || protocol === 'socks5') return null;
+    return {
+        protocol,
+        host: proxy.host,
+        port: proxy.port,
+        ...(proxy.auth && { auth: { username: proxy.auth.username, password: proxy.auth.password } }),
+    };
 }
 
 const SUPPORTED_PROTOCOLS = ['http', 'https', 'socks4', 'socks5'] as const;

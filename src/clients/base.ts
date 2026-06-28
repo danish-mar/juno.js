@@ -5,7 +5,7 @@ import * as qs from 'querystring';
 import * as fs from 'fs';
 import * as path from 'path';
 import { JunoConfig, JunoClient } from '../types';
-import { buildProxyAgent } from '../proxy';
+import { toAxiosProxy } from '../proxy';
 
 /**
  * axios.create() options plus the `jar` field that axios-cookiejar-support's
@@ -60,22 +60,23 @@ export abstract class JunoBaseClient implements JunoClient {
             console.log('[DEBUG] Base URL:', config.baseUrl || 'https://erp.mgmu.ac.in');
         }
 
-        // When a proxy is configured, route traffic through a proxy agent and
-        // disable axios's own (unreliable for HTTPS tunnels) proxy handling.
-        const proxyAgent = config.proxy ? buildProxyAgent(config.proxy) : undefined;
-        if (proxyAgent && this.debug) {
-            console.log('[DEBUG] Using proxy:', `${config.proxy!.protocol ?? 'http'}://${config.proxy!.host}:${config.proxy!.port}`);
+        // axios-cookiejar-support owns the agent layer and rejects custom
+        // httpAgent/httpsAgent. Use axios's built-in proxy config for HTTP/HTTPS;
+        // SOCKS is not supported in cookie-jar mode.
+        const axiosProxy = config.proxy ? toAxiosProxy(config.proxy) : undefined;
+        if (config.proxy && this.debug) {
+            if (axiosProxy) {
+                console.log('[DEBUG] Using proxy:', `${config.proxy.protocol ?? 'http'}://${config.proxy.host}:${config.proxy.port}`);
+            } else {
+                console.warn('[DEBUG] SOCKS proxy not compatible with cookie jar; proxy disabled');
+            }
         }
 
         this.api = wrapper(axios.create({
             baseURL: config.baseUrl || 'https://erp.mgmu.ac.in',
             jar: this.jar,
             withCredentials: true,
-            ...(proxyAgent && {
-                httpAgent: proxyAgent,
-                httpsAgent: proxyAgent,
-                proxy: false as const,
-            }),
+            ...(axiosProxy && { proxy: axiosProxy }),
             headers: {
                 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
                 'Accept': 'application/json, text/javascript, */*; q=0.01',
