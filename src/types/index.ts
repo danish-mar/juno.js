@@ -1,4 +1,23 @@
 /**
+ * Proxy configuration for routing all client traffic through an HTTP/HTTPS or
+ * SOCKS proxy. The protocol selects the underlying agent
+ * (`https-proxy-agent` for http/https, `socks-proxy-agent` for socks4/socks5).
+ */
+export interface ProxyOptions {
+    /** Proxy protocol. Defaults to 'http'. */
+    protocol?: 'http' | 'https' | 'socks4' | 'socks5';
+    /** Proxy host (e.g. '127.0.0.1'). */
+    host: string;
+    /** Proxy port (e.g. 8080). */
+    port: number;
+    /** Optional credentials for an authenticated proxy. */
+    auth?: {
+        username: string;
+        password: string;
+    };
+}
+
+/**
  * Configuration options for the Juno API client.
  */
 export interface JunoConfig {
@@ -10,6 +29,32 @@ export interface JunoConfig {
     sessionPath?: string;
     /** Whether to automatically save the session to the sessionPath after login. Defaults to true if sessionPath is provided. */
     autoSave?: boolean;
+    /** Optional proxy to route all requests through (HTTP/HTTPS or SOCKS). */
+    proxy?: ProxyOptions;
+}
+
+/**
+ * The common contract shared by every Juno ERP client (student, employee, ...).
+ *
+ * It covers only authentication and session management — the parts that are
+ * identical across roles. Role-specific data methods live on the concrete
+ * client classes ({@link StudentClient}, {@link EmployeeClient}).
+ *
+ * Use this type when you want to accept any logged-in client regardless of role.
+ */
+export interface JunoClient {
+    /** Authenticates against the Juno ERP system. Resolves true on success. */
+    login(username: string, password: string): Promise<boolean>;
+    /** Verifies the current session is still valid by probing the server. */
+    isLoggedIn(): Promise<boolean>;
+    /** Persists the current session cookies to the configured `sessionPath`. */
+    saveSessionToFile(): void;
+    /** Loads session cookies from the configured `sessionPath`. */
+    loadSessionFromFile(): void;
+    /** Exports the session as a JSON-serializable object for manual storage. */
+    exportSession(): any;
+    /** Imports a previously exported session object. */
+    importSession(data: any): void;
 }
 
 // ============================================
@@ -462,6 +507,210 @@ export interface SearchResult {
     employeeId?: string;
     /** Type of result (e.g., Student, Faculty) */
     resultType?: string;
+}
+
+// ============================================
+// Employee
+// ============================================
+
+/**
+ * Fields common to every hit returned by the employee-side global search
+ * (`EmployeeClient.search`).
+ */
+export interface UniSearchResultBase {
+    /** Internal record id. */
+    id: number;
+    /** Display name, **URL-encoded** in the raw response (decode with `decodeURIComponent`). */
+    name: string;
+    /** Free-text description (designation/department for staff, course/roll for students). */
+    Desc: string;
+    /** Relative URL to the profile image. */
+    imageUrl: string;
+    /** Primary contact number if available. */
+    contactNo: string;
+    /** Email address if available. */
+    email: string;
+    /** Whether the dashboard action is offered for this result. */
+    showDashboard: boolean;
+}
+
+/** An employee/staff hit from the global search. */
+export interface EmployeeSearchResult extends UniSearchResultBase {
+    resultType: 'Employee';
+    /** Public employee code (e.g. "2021012017"). */
+    employeeId: string;
+    /** Teaching / Non-Teaching classification. */
+    postTypeName: string;
+}
+
+/** A student hit from the global search. */
+export interface StudentSearchResult extends UniSearchResultBase {
+    resultType: 'Student';
+    studentId: string;
+    studentDOB: string;
+    studentUniqueNumber: string;
+    studentStatus: string;
+    studentAddress: string;
+    spStudentId: string;
+    showStudentAddress: boolean;
+    showSpStudentId: boolean;
+}
+
+/**
+ * A single hit from the employee-side global search. Discriminate on
+ * `resultType` to narrow to {@link EmployeeSearchResult} or
+ * {@link StudentSearchResult}.
+ */
+export type UniversitySearchResult = EmployeeSearchResult | StudentSearchResult;
+
+/**
+ * A student's personal information as seen from the employee/management side
+ * (`EmployeeClient.getStudentPersonalInformation`). This is a superset of the
+ * student's own {@link PersonalInfo}, adding guardian details and a few extra
+ * identifiers.
+ */
+export interface StudentPersonalInfo extends PersonalInfo {
+    admissionDateBill: string;
+    documentSubmissionDate: string;
+    emergencyMobileNo: string;
+    personalEmailId: string;
+    fatherEmailId: string;
+    motherEmailId: string;
+    abcId: string;
+    abcIdStatus: string;
+    guardianName: string;
+    /** Guardian mobile number (note: the API spells the key "gaurdian"). */
+    gaurdianMobileNo: string;
+    guardianAddress: string;
+    guardianPin: string;
+    guardianEmail: string;
+    guardianRelationship: string;
+    guardianPhNo: string;
+    guardianTaluka: string;
+    guardianVillage: string;
+}
+
+/** Envelope returned by the employee-side student personal-information lookup. */
+export interface StudentPersonalInfoResponse {
+    hasUserLogin: boolean;
+    PersonalInfo: StudentPersonalInfo;
+    hasPersonalInfo: boolean;
+}
+
+/** Envelope for the employee-side student admission lookup. */
+export interface StudentAdmissionResponse {
+    hasAdmissionDetail: boolean;
+    AdmissionInfo: AdmissionDetail;
+}
+
+/** Envelope for the employee-side student fee summary. Same shape as {@link FeesDetails}. */
+export type StudentFeesResponse = FeesDetails;
+
+/** Envelope for the employee-side student attendance summary. Same shape as {@link AttendanceDetails}. */
+export type StudentAttendanceResponse = AttendanceDetails;
+
+/** Envelope for the employee-side student exam summary. Same shape as {@link ExamDetails}. */
+export type StudentExamResponse = ExamDetails;
+
+/**
+ * The employee-side fee-structure breakdown. The backend returns a fixed
+ * 4-tuple: `[admission/course rows, fee-item rows, …, …]`. The last two arrays
+ * are empty in observed data and left untyped.
+ */
+export type StudentFeeStructure = [
+    StudentFeeStructureAdmissionRow[],
+    FeeStructure[],
+    unknown[],
+    unknown[],
+];
+
+/** A course/admission row from the employee-side fee-structure breakdown. */
+export interface StudentFeeStructureAdmissionRow {
+    Admissiontype: string;
+    admissioncategory: string;
+    studentname: string;
+    InstituteCourseId: number;
+    InstituteCourseStrengthId: number;
+    StudentId: number;
+    rollNo: string;
+    grNo: string;
+    insjoiningdate: string;
+    batch: string;
+    stdInstCourseSemBatch: number;
+    coourseName: string;
+    instituteName: string;
+    semester: string;
+    division: string;
+    status: string;
+    courseType: string;
+    applicationNo: string;
+    DepartmentNameIs: string;
+    fatherName: string;
+}
+
+/** Envelope for the employee-side student transfer-request lookup. */
+export interface StudentTransferRequests {
+    hasTransferRequest: boolean;
+    studentTransferDetails: TransferDetail[];
+}
+
+/** Envelope for the employee-side student event-participation lookup. */
+export interface StudentEventDetails {
+    hasEventData: boolean;
+    currentEventParticipationsJsonArray: any[];
+}
+
+/** Envelope for the employee-side student grievance lookup. */
+export interface StudentGrievanceDetails {
+    /** Note: the API spells this key "hasGrevanceDetail". */
+    hasGrevanceDetail: boolean;
+    lastGrievanceRelatedInfo: { remarkDetail: any[] };
+}
+
+/** Envelope for the employee-side student library-membership lookup. */
+export interface StudentLibraryDetails {
+    /** Note: the API spells this key "hasLiraryDetails". */
+    hasLiraryDetails: boolean;
+    libraryMemberInformationJObject: Record<string, any>;
+}
+
+/** Envelope for the employee-side student placement lookup. */
+export interface StudentPlacementDetails {
+    hasPlacementDetail: boolean;
+    PlacementDetailInfo: Record<string, any>;
+}
+
+/** Envelope for the employee-side student hostel lookup (all arrays). */
+export interface StudentHostelDetails {
+    accomdationAddress: any[];
+    hostelFeeDetail: any[];
+    hostelOutstandingFees: any[];
+    hostelPaidFees: any[];
+    hostelNightOut: any[];
+}
+
+/** Envelope for the employee-side student course-file lookup. */
+export interface StudentCourseFileDetails {
+    hasStudentCourseData: boolean;
+    studentCourseDataJArray: any[];
+}
+
+/**
+ * A single data point from a student graph (attendance or marks). Same shape as
+ * {@link AttendanceGraph} — `y` is the value, the rest is chart styling.
+ */
+export type StudentGraphPoint = AttendanceGraph;
+
+/**
+ * One entry of the clinical/overall attendance analysis. Populated only for
+ * clinical programmes; the arrays are empty otherwise.
+ */
+export interface StudentClinicalAttendanceAnalysis {
+    studentArray: any[];
+    presentcountArray: any[];
+    absentcountArray: any[];
+    scheduleArray: any[];
+    studentAttendanceArray: any[];
 }
 
 // ============================================

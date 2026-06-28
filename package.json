@@ -1,6 +1,6 @@
 {
   "name": "juno-erp-client",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A high-level TypeScript API wrapper for the JUNO Campus ERP platform, supporting automated login and session persistence.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -13,7 +13,10 @@
     "build": "tsc",
     "prepublishOnly": "npm run build",
     "dev": "ts-node src/index.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test:login": "ts-node tests/login_test.ts",
+    "test:search": "ts-node tests/employee_search_test.ts",
+    "test:student": "ts-node tests/employee_student_test.ts",
+    "test:proxy": "ts-node tests/proxy_test.ts"
   },
   "keywords": [
     "juno",
@@ -43,6 +46,8 @@
   "dependencies": {
     "axios": "^1.13.2",
     "axios-cookiejar-support": "^6.0.5",
+    "https-proxy-agent": "^9.1.0",
+    "socks-proxy-agent": "^10.1.0",
     "tough-cookie": "^6.0.0"
   }
 }
